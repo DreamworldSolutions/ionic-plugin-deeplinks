@@ -6,11 +6,29 @@
 
 - (void)pluginInitialize {
   _handlers = [[NSMutableArray alloc] init];
+
+  // cordova-ios 8 runs the app on the scene lifecycle, so iOS no longer calls
+  // application:continueUserActivity: on the AppDelegate (see AppDelegate+IonicDeeplink.m).
+  // Cordova's scene delegate posts this notification instead, also for a link that cold-launches
+  // the app (after the page has loaded, since cordova-ios 8.2.0). cordova-ios 7 never posts it, so
+  // a link is not handled twice there. The name is a string literal because cordova-ios 7 has no
+  // CDVPluginContinueUserActivityNotification constant.
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(onContinueUserActivity:)
+                                               name:@"CDVPluginContinueUserActivityNotification"
+                                             object:nil];
+}
+
+- (void)onContinueUserActivity:(NSNotification *)notification {
+  if ([notification.object isKindOfClass:[NSUserActivity class]]) {
+    [self handleContinueUserActivity:(NSUserActivity *)notification.object];
+  }
 }
 
 /* ------------------------------------------------------------- */
 
 - (void)onAppTerminate {
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
   _handlers = nil;
   [super onAppTerminate];
 }
